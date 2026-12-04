@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+shots/
+ux/
+.npm-cache/
+.codeartsdoer/
+.security/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+.vite/
+*.tmp
+*.tmpdir/
+.DS_Store
+Thumbs.db
