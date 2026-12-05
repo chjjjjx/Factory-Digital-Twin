@@ -5,6 +5,7 @@ export type IconName =
   | 'play' | 'pause' | 'reset' | 'download' | 'bulb' | 'sliders' | 'plus' | 'close'
   | 'up' | 'down' | 'copy' | 'chart' | 'check' | 'arrow-right' | 'truck' | 'workers'
   | 'press' | 'droplet' | 'wrench' | 'search' | 'user' | 'printer'
+  | 'lathe' | 'mill' | 'grind' | 'gear'
 
 const PATHS: Record<IconName, ReactElement> = {
   building: (
@@ -196,6 +197,39 @@ const PATHS: Record<IconName, ReactElement> = {
       <rect x="4" y="9" width="16" height="7.4" rx="2" />
       <path d="M7.4 14.2h9.2V20H7.4z" />
       <path d="M16.8 11.4h.01" />
+    </>
+  ),
+  lathe: (
+    <>
+      <path d="M3 15h18" />
+      <path d="M6 15V8h4.5v7" />
+      <circle cx="8.2" cy="11" r="1.7" />
+      <path d="M14 15v-4h3.5v4" />
+      <path d="M17.5 11.5h2.5" />
+    </>
+  ),
+  mill: (
+    <>
+      <path d="M4 20V7" />
+      <path d="M4 7h7" />
+      <path d="M8 4v6" />
+      <path d="M3 20h17" />
+      <path d="M13 20v-5h5v5" />
+      <path d="M15 15V9" />
+    </>
+  ),
+  grind: (
+    <>
+      <circle cx="12" cy="11" r="4.4" />
+      <path d="M12 6.6v8.8M7.6 11h8.8" />
+      <path d="M4 19h16" />
+      <path d="M6 19v-2M18 19v-2" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3.1" />
+      <path d="M12 3.4v3M12 17.6v3M3.4 12h3M17.6 12h3M5.9 5.9l2.1 2.1M16 16l2.1 2.1M18.1 5.9 16 8M8 16l-2.1 2.1" />
     </>
   ),
 }

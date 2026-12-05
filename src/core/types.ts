@@ -2,20 +2,32 @@
 // 验收标准：任何一个字段都能回答"它影响哪个数字"，答不出来的删掉。
 
 // ========== 1. 机器模板 ==========
-// 机器类型库：冲压/注塑/装配/检测/包装/人工工位
+// 机器类型库：齿轮加工设备 + 原有通用工位
 export type MachineKind =
-  | 'stamping'    // 冲压
-  | 'injection'   // 注塑
-  | 'assembly'    // 装配
-  | 'inspection'  // 检测
-  | 'packing'     // 包装
-  | 'manual'      // 人工工位
+  | 'lathe'              // 普通车床
+  | 'cncLathe'           // 数控车床
+  | 'milling'            // 万能铣床
+  | 'surfaceGrinder'     // 平面磨床
+  | 'cylindricalGrinder' // 外圆磨床
+  | 'internalGrinder'    // 内圆磨床
+  | 'verticalGrinder'    // 立磨
+  | 'hobbing'            // 滚齿机
+  | 'gearGrinding'       // 磨齿机
+  | 'gearInspection'     // 齿轮检测仪
+  | 'stamping'           // 冲压
+  | 'injection'          // 注塑
+  | 'assembly'           // 装配
+  | 'inspection'         // 检测
+  | 'packing'            // 包装
+  | 'manual'             // 人工工位
 
 // 外观层（看得见，可随便改）
 export interface MachineAppearance {
   name: string       // 显示名
   color: string      // 画布颜色
   icon: string       // 图标标识
+  model?: string     // 设备型号
+  note?: string      // 设备功能 / 备注
 }
 
 // 参数层（参与计算，必须按模板填）

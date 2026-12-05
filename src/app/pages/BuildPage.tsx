@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DecisionInput, MachineKind, MachineNode } from '../../core/types'
 import { initSim } from '../../core/simulate'
-import { makeNode } from '../lib/sampleData'
+import { makeNode, MACHINE_LIBRARY } from '../lib/sampleData'
 import { useSim } from '../lib/useSim'
 import { demandDaily, lineLoad, lineMetrics } from '../lib/metrics'
 import { fmtDuration, fmtInt, fmtPct } from '../lib/format'
-import { ProductionLine, beltVisualRate } from '../components/ProductionLine'
+import { beltVisualRate } from '../components/ProductionLine'
+import { Factory3D, type FactoryLine } from '../components/Factory3D'
 import { CapacityCard } from '../components/CapacityCard'
 import { ParamDrawer } from '../components/ParamDrawer'
 import { Icon } from '../components/Icons'
 
 type LineVersion = { id: number; label: string; input: DecisionInput }
-const CHANGE_LABEL = { version: '版本切换', material: '物料替换', process: '工艺调整', quality: '质量整改' } as const
 
 export function BuildPage({ input, update, versions }: {
   input: DecisionInput
@@ -30,15 +30,22 @@ export function BuildPage({ input, update, versions }: {
   const metrics = useMemo(() => lineMetrics(pipeline), [pipeline])
   const load = useMemo(() => lineLoad(input), [input])
   const demand = useMemo(() => demandDaily(input), [input])
-
-  const history = versions.slice(0, -1)
-  const hasHistory = history.length > 0
-  const currentRef = useRef<HTMLElement | null>(null)
-
-  // 追加版本后直接滚到最新一条，避免新产线藏在历史线下面
-  useEffect(() => {
-    if (hasHistory) currentRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [hasHistory])
+  const stageLines = useMemo<FactoryLine[]>(() => versions.map((v, i) => {
+    const isCurrent = i === versions.length - 1
+    const m = lineMetrics(v.input.pipeline)
+    const l = lineLoad(v.input)
+    const feed = v.input.materials.filter(x => x.isLegacy).reduce((a, x) => a + x.quantity, 0)
+    return {
+      id: v.id,
+      label: v.label,
+      nodes: v.input.pipeline.nodes,
+      snap: isCurrent ? sim.snap : initSim(v.input.pipeline, feed),
+      bnId: m.bn?.id ?? null,
+      loadPct: l,
+      metrics: m,
+      readOnly: !isCurrent,
+    }
+  }), [versions, sim.snap])
 
   const wip = sim.snap.machines.reduce((a, m) => a + m.buffer, 0)
   const blocked = sim.snap.machines.filter(m => m.status === 'blocked').length
@@ -47,8 +54,8 @@ export function BuildPage({ input, update, versions }: {
   const patchPipeline = (next: MachineNode[]) => update({ pipeline: { ...pipeline, nodes: next } })
 
   const addNode = (kind: MachineKind) => {
-    const lib = { stamping: '冲压', injection: '注塑', assembly: '装配', inspection: '检测', packing: '包装', manual: '人工' } as const
-    const node = makeNode(kind, `${lib[kind]} ${nodes.length + 1}号`, '#3b82f6')
+    const lib = MACHINE_LIBRARY.find(m => m.kind === kind)
+    const node = makeNode(kind, `${lib?.label ?? '工序'} ${nodes.length + 1}号`)
     patchPipeline([...nodes, node])
     setFocusId(node.id)
   }
@@ -118,7 +125,7 @@ export function BuildPage({ input, update, versions }: {
 
   return (
     <>
-      <div className={`dash${hasHistory ? ' has-compare' : ''}`}>
+      <div className="dash has-3d">
         <div className="dash-top">
           <section className="card config-card" aria-label="产线配置">
             <header className="card-hd">
@@ -197,97 +204,15 @@ export function BuildPage({ input, update, versions }: {
           </section>
         </div>
 
-        <div className={`stage-wrap${hasHistory ? ' is-compare' : ''}`}>
-          {sim.running && sim.speed >= 10 && (
-            <div className={`stage-turbo${sim.speed >= 60 ? ' hot' : ''}`}>
-              TURBO · 履带 ×{beltVisualRate(sim.speed)}
-            </div>
-          )}
-          {hasHistory ? (
-            <div className="stage-stack">
-              {history.map(v => {
-                const versionInput = v.input
-                const m = lineMetrics(versionInput.pipeline)
-                const l = lineLoad(versionInput)
-                const feed = versionInput.materials.filter(x => x.isLegacy).reduce((a, x) => a + x.quantity, 0)
-                const snap = initSim(versionInput.pipeline, feed)
-                return (
-                  <section className="stage-row original" key={v.id} aria-label={`${v.label} 历史只读`}>
-                    <header className="stage-row-hd">
-                      <span className="stage-row-title">
-                        <i className="stage-dot" /> {v.label} <em>历史只读</em>
-                      </span>
-                      <span className="stage-row-meta">
-                        瓶颈 {m.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(m.cap)} 件/天 · 订单 {fmtInt(versionInput.order.quantity)} 件 · {CHANGE_LABEL[versionInput.change.type]}
-                        {versionInput.pipeline.nodes.length > 6 && <span className="stage-row-note">可左右滑动</span>}
-                        {sim.running && <span className="stage-row-note">履带 ×{beltVisualRate(sim.speed)}</span>}
-                      </span>
-                    </header>
-                    <div className="stage-row-body">
-                      <ProductionLine
-                        nodes={versionInput.pipeline.nodes}
-                        snap={snap}
-                        bnId={m.bn?.id ?? null}
-                        loadPct={l}
-                        running={sim.running}
-                        speed={sim.speed}
-                        readOnly
-                        readOnlyLabel="历史"
-                        onSelect={() => {}}
-                      />
-                    </div>
-                  </section>
-                )
-              })}
-
-              <section className="stage-row current" aria-label="当前产线" ref={currentRef}>
-                <header className="stage-row-hd">
-                  <span className="stage-row-title">
-                    <i className="stage-dot current" /> 版本 {versions.length} · 当前
-                    <em>{sim.running ? '仿真中' : '可运行'}</em>
-                  </span>
-                  <span className="stage-row-meta">
-                    瓶颈 {metrics.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(metrics.cap)} 件/天 · 订单 {fmtInt(input.order.quantity)} 件 · {CHANGE_LABEL[input.change.type]}
-                    {nodes.length > 6 && <span className="stage-row-note">可左右滑动</span>}
-                    {hasHistory && <span className="stage-row-note">仿真控制在左下角</span>}
-                    {sim.running && <span className="stage-row-note">履带 ×{beltVisualRate(sim.speed)}</span>}
-                  </span>
-                </header>
-                <div className="stage-row-body">
-                  <ProductionLine
-                    nodes={nodes}
-                    snap={sim.snap}
-                    bnId={metrics.bn?.id ?? null}
-                    loadPct={load}
-                    running={sim.running}
-                    speed={sim.speed}
-                    onSelect={openStation}
-                  />
-                </div>
-                {nodes.length === 0 && (
-                  <p className="stage-row-empty">当前产线已清空，点右上「编辑工位」添加工序。</p>
-                )}
-              </section>
-            </div>
-          ) : (
-            <ProductionLine
-              nodes={nodes}
-              snap={sim.snap}
-              bnId={metrics.bn?.id ?? null}
-              loadPct={load}
-              running={sim.running}
-              onSelect={openStation}
-            />
-          )}
-          {nodes.length === 0 && !hasHistory && (
-            <div className="stage-empty">
-              <p>还没有工位</p>
-              <button className="btn-primary sm" onClick={() => { setFocusId(null); setDrawerOpen(true) }}>
-                <Icon name="plus" size={15} /> 添加工序
-              </button>
-            </div>
-          )}
-          {nodes.length > 6 && !hasHistory && <p className="stage-scroll-hint">产线较长，可左右滑动查看</p>}
+        <div className="stage-wrap has-3d">
+          <Factory3D
+            lines={stageLines}
+            running={sim.running}
+            speed={sim.speed}
+            selectedId={focusId}
+            onSelect={openStation}
+            onAdd={() => { setFocusId(null); setDrawerOpen(true) }}
+          />
         </div>
 
         <div className="dash-bottom">
@@ -352,6 +277,7 @@ export function BuildPage({ input, update, versions }: {
         onRemove={removeNode}
         onMove={moveNode}
         onPatchName={(id, name) => patchNode(id, { appearance: { ...nodes.find(n => n.id === id)!.appearance, name } })}
+        onPatchModel={(id, model) => patchNode(id, { appearance: { ...nodes.find(n => n.id === id)!.appearance, model } })}
         onPatchParam={patchParam}
       />
     </>

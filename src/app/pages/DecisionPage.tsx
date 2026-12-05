@@ -39,7 +39,7 @@ export function DecisionPage({ mode, input, baseline, onRebase, onOpenReport, on
 }) {
   const [draft, setDraft] = useState<DecisionInput>(() => cloneInput(input))
   const [copied, setCopied] = useState(false)
-  const [addKind, setAddKind] = useState<MachineKind>('stamping')
+  const [addKind, setAddKind] = useState<MachineKind>('lathe')
   const [takt, setTakt] = useState(1)
   const result = useMemo(() => computeDecision(input), [input])
   const bestKey = result.recommended
@@ -102,10 +102,13 @@ export function DecisionPage({ mode, input, baseline, onRebase, onOpenReport, on
     setDraft(prev => ({ ...prev, pipeline: { ...prev.pipeline, nodes } }))
   const addStation = () => {
     const labels: Record<MachineKind, string> = {
+      lathe: '普通车床', cncLathe: '数控车床', milling: '万能铣床',
+      surfaceGrinder: '平面磨床', cylindricalGrinder: '外圆磨床', internalGrinder: '内圆磨床',
+      verticalGrinder: '立磨', hobbing: '滚齿机', gearGrinding: '磨齿机', gearInspection: '齿轮检测仪',
       stamping: '冲压', injection: '注塑', assembly: '装配',
       inspection: '检测', packing: '包装', manual: '人工',
     }
-    const node = makeNode(addKind, `${labels[addKind]} ${draft.pipeline.nodes.length + 1}号`, '#3b82f6')
+    const node = makeNode(addKind, `${labels[addKind]} ${draft.pipeline.nodes.length + 1}号`)
     setDraftNodes([...draft.pipeline.nodes, node])
   }
   const removeStation = (id: string) => setDraftNodes(draft.pipeline.nodes.filter(n => n.id !== id))
@@ -122,6 +125,9 @@ export function DecisionPage({ mode, input, baseline, onRebase, onOpenReport, on
   }
   const renameStation = (id: string, name: string) => {
     setDraftNodes(draft.pipeline.nodes.map(n => n.id === id ? { ...n, appearance: { ...n.appearance, name } } : n))
+  }
+  const renameModel = (id: string, model: string) => {
+    setDraftNodes(draft.pipeline.nodes.map(n => n.id === id ? { ...n, appearance: { ...n.appearance, model } } : n))
   }
   const applyTakt = () => {
     if (!Number.isFinite(takt) || takt <= 0 || takt === 1) return
@@ -211,6 +217,13 @@ export function DecisionPage({ mode, input, baseline, onRebase, onOpenReport, on
                             <span className="lt-dot" style={{ background: n.appearance.color }} />
                             <input value={n.appearance.name} onChange={e => renameStation(n.id, e.target.value)} aria-label="工序名称" />
                           </div>
+                          <input
+                            className="lt-model-input"
+                            value={n.appearance.model ?? ''}
+                            placeholder="设备型号可改"
+                            aria-label="设备型号"
+                            onChange={e => renameModel(n.id, e.target.value)}
+                          />
                         </td>
                         <td>
                           <input type="number" min={0.5} step={0.5} value={n.params.cycleSec} aria-label="节拍"

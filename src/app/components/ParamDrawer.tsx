@@ -4,11 +4,17 @@ import { MACHINE_LIBRARY } from '../lib/sampleData'
 import { Icon, type IconName } from './Icons'
 
 const KIND_LABEL: Record<MachineKind, string> = {
+  lathe: '普通车床', cncLathe: '数控车床', milling: '万能铣床',
+  surfaceGrinder: '平面磨床', cylindricalGrinder: '外圆磨床', internalGrinder: '内圆磨床',
+  verticalGrinder: '立磨', hobbing: '滚齿机', gearGrinding: '磨齿机', gearInspection: '齿轮检测仪',
   stamping: '冲压', injection: '注塑', assembly: '装配',
   inspection: '检测', packing: '包装', manual: '人工',
 }
 
 const KIND_ICON: Record<MachineKind, IconName> = {
+  lathe: 'lathe', cncLathe: 'lathe', milling: 'mill',
+  surfaceGrinder: 'grind', cylindricalGrinder: 'grind', internalGrinder: 'grind',
+  verticalGrinder: 'grind', hobbing: 'gear', gearGrinding: 'gear', gearInspection: 'search',
   stamping: 'press', injection: 'droplet', assembly: 'wrench',
   inspection: 'search', packing: 'boxes', manual: 'user',
 }
@@ -22,6 +28,7 @@ interface Props {
   onRemove: (id: string) => void
   onMove: (id: string, dir: -1 | 1) => void
   onPatchName: (id: string, name: string) => void
+  onPatchModel: (id: string, model: string) => void
   onPatchParam: (id: string, key: 'cycleSec' | 'efficiency' | 'yieldRate' | 'bufferCapacity' | 'uptimeHoursPerDay', value: number) => void
 }
 
@@ -30,7 +37,7 @@ function clamp(v: number, min: number, max: number) {
 }
 
 export function ParamDrawer({
-  open, focusId, nodes, onClose, onAdd, onRemove, onMove, onPatchName, onPatchParam,
+  open, focusId, nodes, onClose, onAdd, onRemove, onMove, onPatchName, onPatchModel, onPatchParam,
 }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -69,9 +76,9 @@ export function ParamDrawer({
             </h4>
             <div className="lib-grid">
               {MACHINE_LIBRARY.map(m => (
-                <button key={m.kind} className="lib-btn" onClick={() => onAdd(m.kind)} title={`添加工序：${m.label}`}>
+                <button key={m.kind} className="lib-btn" onClick={() => onAdd(m.kind)} title={`${m.label} ${m.model}：${m.note}`}>
                   <span className="lib-ico" style={{ color: m.color }}><Icon name={KIND_ICON[m.kind]} size={16} /></span>
-                  {m.label}
+                  <span className="lib-text"><b>{m.label}</b><em>{m.model}</em></span>
                 </button>
               ))}
             </div>
@@ -90,6 +97,16 @@ export function ParamDrawer({
                   onBlur={e => { const v = e.target.value.trim(); if (v && v !== n.appearance.name) onPatchName(n.id, v) }}
                 />
                 <span className="kind-tag">{KIND_LABEL[n.kind]}</span>
+                <input
+                  className="node-model-input"
+                  defaultValue={n.appearance.model ?? ''}
+                  placeholder="设备型号可改"
+                  aria-label="设备型号"
+                  onBlur={e => {
+                    const v = e.target.value.trim()
+                    if (v !== (n.appearance.model ?? '')) onPatchModel(n.id, v)
+                  }}
+                />
                 <div className="node-tools">
                   <button className="icon-btn sm" onClick={() => onMove(n.id, -1)} disabled={i === 0} aria-label="上移">
                     <Icon name="up" size={15} />

@@ -29,6 +29,16 @@ type Shell = 'white' | 'navy' | 'orange'
 type ItemKind = 'parts' | 'boxes' | 'scan' | 'pack' | 'shelves'
 
 const THEME: Record<MachineKind, { shell: Shell; top: string; side: string; band: string; item: ItemKind }> = {
+  lathe: { shell: 'white', top: '#2f63d8', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  cncLathe: { shell: 'white', top: '#2563eb', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  milling: { shell: 'white', top: '#0e9fae', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  surfaceGrinder: { shell: 'white', top: '#64748b', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  cylindricalGrinder: { shell: 'white', top: '#5b6b80', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  internalGrinder: { shell: 'white', top: '#5b6b80', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  verticalGrinder: { shell: 'white', top: '#6b7f96', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  hobbing: { shell: 'white', top: '#b45309', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  gearGrinding: { shell: 'white', top: '#0e7490', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
+  gearInspection: { shell: 'navy', top: '#1e3d7a', side: '#152c53', band: '#7dd3fc', item: 'scan' },
   stamping: { shell: 'white', top: '#2f63d8', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
   injection: { shell: 'white', top: '#0e9fae', side: '#dfe6f1', band: '#f59e0b', item: 'parts' },
   assembly: { shell: 'white', top: '#3b76e8', side: '#dfe6f1', band: '#f59e0b', item: 'boxes' },
