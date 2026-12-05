@@ -399,8 +399,6 @@ input[type="date"] { color-scheme: light; }
 .portal-arrow { animation: arrowNudge 2.4s ease-in-out infinite; }
 .belt-arrow { transition: opacity 0.3s ease; }
 .stage-svg.is-running .belt-arrow { animation: beltPulse 1.7s ease-in-out infinite; }
-.flow-crate { animation: flow 1.2s linear infinite; animation-play-state: paused; }
-.stage-svg.is-running .flow-crate { animation-play-state: running; }
 .belt-treads { animation: beltScroll 0.6s linear infinite; animation-play-state: paused; will-change: transform; }
 .stage-svg.is-running .belt-treads { animation-play-state: running; }
 .belt-chevrons { animation: beltChevron 1.2s linear infinite; animation-play-state: paused; will-change: transform; }
@@ -1289,7 +1287,6 @@ input[type="date"] { color-scheme: light; }
 @keyframes blip { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes beltPulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.4; } }
 @keyframes arrowNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
-@keyframes flow { 0% { transform: translateX(0); opacity: 0.9; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(58px); opacity: 0; } }
 @keyframes beltScroll { to { transform: translateX(-28px); } }
 @keyframes beltChevron { to { transform: translateX(-56px); } }
 @keyframes beltRide { to { transform: translateX(var(--belt-run, 1300px)); } }

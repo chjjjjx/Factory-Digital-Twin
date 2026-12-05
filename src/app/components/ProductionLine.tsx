@@ -328,14 +328,14 @@ function Belt({ x1, clipId, rate }: { x1: number; clipId: string; rate: number }
         />
       </g>
       <g className="belt-riders" style={{ '--belt-run': `${x1 - BELT_X0 - 40}px` } as CSSProperties}>
-        {[0, 1].map(i => (
-          <g key={i} className="belt-rider" style={{ animationDuration: dur(18), animationDelay: dur(i * 9) }}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <g key={i} className="belt-rider" style={{ animationDuration: dur(18), animationDelay: dur(-i * 3) }}>
             {rate >= 8 && [0, 1, 2].map(t => (
               <g key={`trail-${t}`} opacity={0.26 - t * 0.07}>
                 <BeltCrate x={BELT_X0 + 16 - 22 * (t + 1)} y={BASE_Y - 7} color="#9ec5ff" />
               </g>
             ))}
-            <BeltCrate x={BELT_X0 + 16} y={BASE_Y - 7} color={i ? '#f4c78a' : '#cfe0ff'} />
+            <BeltCrate x={BELT_X0 + 16} y={BASE_Y - 7} color={i % 2 ? '#f4c78a' : '#cfe0ff'} />
           </g>
         ))}
       </g>
@@ -445,24 +445,20 @@ export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, 
         const rt = node ? snap.machines.find(m => m.nodeId === node.id) : null
         const ratio = node && rt ? rt.buffer / Math.max(1, node.params.bufferCapacity) : 0
         const jammed = !!node && !!rt && (rt.status === 'blocked' || rt.status === 'fault' || ratio > 0.62)
-        const gap = next - x
-        const room = gap > 90
         if (jammed) {
+          // 堵点靠在下游工位入口，而不是两工位中间
+          const jamX = next - 94
           return (
             <g key={`gap-${i}`} className="jam">
-              <BeltCrate x={mid - 10} y={BASE_Y - 8} color="#f4a3a3" />
-              <BeltCrate x={mid - 22} y={BASE_Y - 8} color="#ef4444" />
-              <BeltCrate x={mid - 16} y={BASE_Y - 16} color="#f07171" />
-              <text x={mid + 4} y={BASE_Y - 26} fontSize={10.5} fill="#e5484d" fontWeight={600}>堵点</text>
+              <BeltCrate x={jamX} y={BASE_Y - 8} color="#f4a3a3" />
+              <BeltCrate x={jamX + 14} y={BASE_Y - 8} color="#ef4444" />
+              <BeltCrate x={jamX + 7} y={BASE_Y - 16} color="#f07171" />
+              <text x={jamX - 4} y={BASE_Y - 28} fontSize={10.5} fill="#e5484d" fontWeight={600}>堵点</text>
             </g>
           )
         }
         return (
           <g key={`gap-${i}`}>
-            {room && <BeltCrate x={mid - 24} y={BASE_Y - 6} color="#e6ecf5" />}
-            {room && <g className="flow-crate" style={{ animationDelay: `${((i % 3) * 1.7 / beltRate).toFixed(2)}s`, animationDuration: `${(1.2 / beltRate).toFixed(3)}s` }}>
-              <BeltCrate x={mid - 4} y={BASE_Y - 7} color="#cfe0ff" />
-            </g>}
             <path
               d={`M${mid - 2},${BASE_Y - 30} l9,7 l-9,7`}
               fill="none" stroke="#f59e0b" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
