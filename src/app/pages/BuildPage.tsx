@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DecisionInput, MachineKind, MachineNode } from '../../core/types'
 import { initSim } from '../../core/simulate'
 import { makeNode } from '../lib/sampleData'
@@ -12,8 +12,6 @@ import { Icon } from '../components/Icons'
 
 type LineVersion = { id: number; label: string; input: DecisionInput }
 const CHANGE_LABEL = { version: '版本切换', material: '物料替换', process: '工艺调整', quality: '质量整改' } as const
-const ST_LABEL = { running: '运行中', waiting: '等料', blocked: '堵塞', fault: '故障', changeover: '换型', idle: '空闲' } as const
-const ST_COLOR = { running: '#16a34a', waiting: '#d99a00', blocked: '#f97316', fault: '#e5484d', changeover: '#8b5cf6', idle: '#8a94a6' } as const
 
 export function BuildPage({ input, update, versions }: {
   input: DecisionInput
@@ -26,33 +24,21 @@ export function BuildPage({ input, update, versions }: {
   const sim = useSim(pipeline, feedstock)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [drawerFocusId, setDrawerFocusId] = useState<string | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [taktFactor, setTaktFactor] = useState(1)
-  const [night, setNight] = useState(false)
-  const [baselineId, setBaselineId] = useState<number | null>(null)
-  const [comparePos, setComparePos] = useState(50)
-  const [stageFocusId, setStageFocusId] = useState<string | null>(null)
 
   const metrics = useMemo(() => lineMetrics(pipeline), [pipeline])
   const load = useMemo(() => lineLoad(input), [input])
   const demand = useMemo(() => demandDaily(input), [input])
 
-  const baseline = baselineId === null ? null : versions.find(v => v.id === baselineId) ?? null
-  const baselineMetrics = useMemo(() => baseline ? lineMetrics(baseline.input.pipeline) : null, [baseline])
-  const baselineLoad = useMemo(() => baseline ? lineLoad(baseline.input) : null, [baseline])
-  const baselineSnap = useMemo(() => {
-    if (!baseline) return null
-    const feed = baseline.input.materials.filter(x => x.isLegacy).reduce((a, x) => a + x.quantity, 0)
-    return initSim(baseline.input.pipeline, feed)
-  }, [baseline])
-  const compare = !!baseline
+  const history = versions.slice(0, -1)
+  const hasHistory = history.length > 0
+  const currentRef = useRef<HTMLElement | null>(null)
 
-  const focusNode = stageFocusId ? nodes.find(n => n.id === stageFocusId) ?? null : null
-  const focusRt = stageFocusId ? sim.snap.machines.find(m => m.nodeId === stageFocusId) ?? null : null
-  const focusWarn = !!focusRt && focusRt.status === 'running' && load !== null && load > 0
-  const focusStatus = focusRt?.status ?? 'idle'
-  const focusLabel = focusWarn ? '预警' : ST_LABEL[focusStatus]
-  const focusColor = focusWarn ? '#e5484d' : ST_COLOR[focusStatus]
+  // 追加版本后直接滚到最新一条，避免新产线藏在历史线下面
+  useEffect(() => {
+    if (hasHistory) currentRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [hasHistory])
 
   const wip = sim.snap.machines.reduce((a, m) => a + m.buffer, 0)
   const blocked = sim.snap.machines.filter(m => m.status === 'blocked').length
@@ -64,7 +50,7 @@ export function BuildPage({ input, update, versions }: {
     const lib = { stamping: '冲压', injection: '注塑', assembly: '装配', inspection: '检测', packing: '包装', manual: '人工' } as const
     const node = makeNode(kind, `${lib[kind]} ${nodes.length + 1}号`, '#3b82f6')
     patchPipeline([...nodes, node])
-    setDrawerFocusId(node.id)
+    setFocusId(node.id)
   }
   const removeNode = (id: string) => patchPipeline(nodes.filter(n => n.id !== id))
   const moveNode = (id: string, dir: -1 | 1) => {
@@ -89,22 +75,7 @@ export function BuildPage({ input, update, versions }: {
     setTaktFactor(1)
   }
 
-  const focusStation = (id: string) => {
-    setStageFocusId(id)
-    setBaselineId(null)
-    setDrawerOpen(false)
-  }
-  const editFocus = () => {
-    if (!stageFocusId) return
-    setDrawerFocusId(stageFocusId)
-    setDrawerOpen(true)
-  }
-  const selectVersion = (v: LineVersion, isCurrent: boolean) => {
-    setStageFocusId(null)
-    if (isCurrent) { setBaselineId(null); return }
-    setBaselineId(v.id)
-    setComparePos(50)
-  }
+  const openStation = (id: string) => { setFocusId(id); setDrawerOpen(true) }
 
   const resetSim = () => {
     if (sim.snap.tSec > 0 && !window.confirm('重置会清空本次仿真进度，继续？')) return
@@ -147,12 +118,12 @@ export function BuildPage({ input, update, versions }: {
 
   return (
     <>
-      <div className="dash">
+      <div className={`dash${hasHistory ? ' has-compare' : ''}`}>
         <div className="dash-top">
           <section className="card config-card" aria-label="产线配置">
             <header className="card-hd">
               <h2>产线配置</h2>
-              <button className="ghost-link" onClick={() => { setDrawerFocusId(null); setDrawerOpen(true) }}>
+              <button className="ghost-link" onClick={() => { setFocusId(null); setDrawerOpen(true) }}>
                 <Icon name="sliders" size={14} /> 编辑工位
               </button>
             </header>
@@ -226,146 +197,95 @@ export function BuildPage({ input, update, versions }: {
           </section>
         </div>
 
-        <div className="stage-wrap">
-          <div className={`stage-shell${night ? ' sim-night' : ''}`}>
-            <div className="stage-bar">
-              <div className="stage-bar-info">
-                <span className="stage-bar-title">
-                  <i className={`stage-live${sim.running ? ' on' : ''}`} />
-                  {focusNode
-                    ? <>聚焦 · {focusNode.appearance.name}</>
-                    : compare && baseline
-                      ? <>{baseline.label} ↔ 当前</>
-                      : <>当前产线 · 版本 {versions.length}</>}
-                </span>
-                <span className="stage-bar-meta">
-                  {focusNode
-                    ? <>状态 {focusLabel} · 节拍 {focusNode.params.cycleSec}s · 缓存 {focusRt?.buffer ?? 0}/{focusNode.params.bufferCapacity}</>
-                    : compare && baseline && baselineMetrics
-                      ? <>合格日产能 {fmtInt(baselineMetrics.cap)} → {fmtInt(metrics.cap)} 件/天 · 订单 {fmtInt(baseline.input.order.quantity)} → {fmtInt(input.order.quantity)} 件 · 拖动滑杆对比</>
-                      : <>瓶颈 {metrics.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(metrics.cap)} 件/天 · 订单 {fmtInt(input.order.quantity)} 件 · {CHANGE_LABEL[input.change.type]}</>}
-                </span>
-              </div>
-              <div className="stage-bar-actions">
-                {focusNode && <button className="stage-bar-btn" onClick={() => setStageFocusId(null)}>返回全景</button>}
-                {compare && <button className="stage-bar-btn" onClick={() => setBaselineId(null)}>退出对比</button>}
-                {sim.running && <span className="stage-bar-note">履带 ×{beltVisualRate(sim.speed)}</span>}
-                <button className={`stage-night-toggle${night ? ' on' : ''}`} onClick={() => setNight(v => !v)} aria-pressed={night}>
-                  <Icon name="bulb" size={14} /> {night ? '日间' : '夜班'}
-                </button>
-              </div>
+        <div className={`stage-wrap${hasHistory ? ' is-compare' : ''}`}>
+          {sim.running && sim.speed >= 10 && (
+            <div className={`stage-turbo${sim.speed >= 60 ? ' hot' : ''}`}>
+              TURBO · 履带 ×{beltVisualRate(sim.speed)}
             </div>
+          )}
+          {hasHistory ? (
+            <div className="stage-stack">
+              {history.map(v => {
+                const versionInput = v.input
+                const m = lineMetrics(versionInput.pipeline)
+                const l = lineLoad(versionInput)
+                const feed = versionInput.materials.filter(x => x.isLegacy).reduce((a, x) => a + x.quantity, 0)
+                const snap = initSim(versionInput.pipeline, feed)
+                return (
+                  <section className="stage-row original" key={v.id} aria-label={`${v.label} 历史只读`}>
+                    <header className="stage-row-hd">
+                      <span className="stage-row-title">
+                        <i className="stage-dot" /> {v.label} <em>历史只读</em>
+                      </span>
+                      <span className="stage-row-meta">
+                        瓶颈 {m.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(m.cap)} 件/天 · 订单 {fmtInt(versionInput.order.quantity)} 件 · {CHANGE_LABEL[versionInput.change.type]}
+                        {versionInput.pipeline.nodes.length > 6 && <span className="stage-row-note">可左右滑动</span>}
+                      </span>
+                    </header>
+                    <div className="stage-row-body">
+                      <ProductionLine
+                        nodes={versionInput.pipeline.nodes}
+                        snap={snap}
+                        bnId={m.bn?.id ?? null}
+                        loadPct={l}
+                        running={false}
+                        readOnly
+                        readOnlyLabel="历史"
+                        onSelect={() => {}}
+                      />
+                    </div>
+                  </section>
+                )
+              })}
 
-            <div className={`stage-canvas${night ? ' night' : ''}${compare ? ' is-compare' : ''}`}>
-              {sim.running && sim.speed >= 10 && (
-                <div className={`stage-turbo${sim.speed >= 60 ? ' hot' : ''}`}>
-                  TURBO · 履带 ×{beltVisualRate(sim.speed)}
-                </div>
-              )}
-
-              <div className="stage-layer current" style={compare ? { clipPath: `inset(0 0 0 ${comparePos}%)` } : undefined}>
-                <ProductionLine
-                  nodes={nodes}
-                  snap={sim.snap}
-                  bnId={metrics.bn?.id ?? null}
-                  loadPct={load}
-                  running={sim.running}
-                  speed={sim.speed}
-                  focusId={stageFocusId}
-                  onSelect={focusStation}
-                />
-              </div>
-
-              {compare && baseline && baselineSnap && baselineMetrics && (
-                <div className="stage-layer base" style={{ clipPath: `inset(0 ${100 - comparePos}% 0 0)` }}>
+              <section className="stage-row current" aria-label="当前产线" ref={currentRef}>
+                <header className="stage-row-hd">
+                  <span className="stage-row-title">
+                    <i className="stage-dot current" /> 版本 {versions.length} · 当前
+                    <em>{sim.running ? '仿真中' : '可运行'}</em>
+                  </span>
+                  <span className="stage-row-meta">
+                    瓶颈 {metrics.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(metrics.cap)} 件/天 · 订单 {fmtInt(input.order.quantity)} 件 · {CHANGE_LABEL[input.change.type]}
+                    {nodes.length > 6 && <span className="stage-row-note">可左右滑动</span>}
+                    {hasHistory && <span className="stage-row-note">仿真控制在左下角</span>}
+                    {sim.running && <span className="stage-row-note">履带 ×{beltVisualRate(sim.speed)}</span>}
+                  </span>
+                </header>
+                <div className="stage-row-body">
                   <ProductionLine
-                    nodes={baseline.input.pipeline.nodes}
-                    snap={baselineSnap}
-                    bnId={baselineMetrics.bn?.id ?? null}
-                    loadPct={baselineLoad}
-                    running={false}
-                    readOnly
-                    readOnlyLabel="历史"
-                    onSelect={() => {}}
+                    nodes={nodes}
+                    snap={sim.snap}
+                    bnId={metrics.bn?.id ?? null}
+                    loadPct={load}
+                    running={sim.running}
+                    speed={sim.speed}
+                    onSelect={openStation}
                   />
                 </div>
-              )}
-
-              {compare && <div className="stage-split" style={{ left: `${comparePos}%` }}><span /></div>}
-
-              {focusNode && (
-                <aside className={`stage-focus-hud${night ? ' night' : ''}`}>
-                  <header>
-                    <span>工位聚焦</span>
-                    <button className="icon-btn sm" onClick={() => setStageFocusId(null)} aria-label="返回全景">
-                      <Icon name="close" size={14} />
-                    </button>
-                  </header>
-                  <div className="focus-name"><i style={{ background: focusNode.appearance.color }} /> {focusNode.appearance.name}</div>
-                  <div className={`focus-status${focusWarn ? ' warn' : ''}`}><i style={{ background: focusColor }} /> {focusLabel}</div>
-                  <div className="focus-grid">
-                    <span>节拍 <b>{focusNode.params.cycleSec}s</b></span>
-                    <span>缓存 <b>{focusRt?.buffer ?? 0}/{focusNode.params.bufferCapacity}</b></span>
-                    <span>效率 <b>{fmtPct(focusNode.params.efficiency)}</b></span>
-                    <span>良率 <b>{fmtPct(focusNode.params.yieldRate)}</b></span>
-                  </div>
-                  <button className="btn-primary sm focus-edit" onClick={editFocus}>编辑参数</button>
-                </aside>
-              )}
-
-              {nodes.length === 0 && (
-                <div className="stage-empty">
-                  <p>还没有工位</p>
-                  <button className="btn-primary sm" onClick={() => { setDrawerFocusId(null); setDrawerOpen(true) }}>
-                    <Icon name="plus" size={15} /> 添加工序
-                  </button>
-                </div>
-              )}
+                {nodes.length === 0 && (
+                  <p className="stage-row-empty">当前产线已清空，点右上「编辑工位」添加工序。</p>
+                )}
+              </section>
             </div>
-
-            <div className="stage-deck">
-              {compare && baseline && baselineMetrics && (
-                <div className="stage-compare-bar">
-                  <span className="compare-end">{baseline.label}</span>
-                  <input
-                    type="range" min={0} max={100} value={comparePos}
-                    onChange={e => setComparePos(+e.target.value)}
-                    aria-label="版本对比滑杆"
-                    className="compare-range"
-                  />
-                  <span className="compare-end">当前</span>
-                  <span className="compare-delta">日产能 {fmtInt(baselineMetrics.cap)} → {fmtInt(metrics.cap)}</span>
-                </div>
-              )}
-
-              <div className="version-strip" aria-label="产线版本胶片">
-                <span className="version-strip-label"><Icon name="layers" size={13} /> 版本胶片</span>
-                <div className="version-strip-track">
-                  {versions.map((v, i) => {
-                    const isCurrent = i === versions.length - 1
-                    const active = compare ? baselineId === v.id : isCurrent
-                    return (
-                      <button
-                        key={v.id}
-                        className={`version-card${active ? ' active' : ''}${isCurrent ? ' current' : ''}`}
-                        onClick={() => selectVersion(v, isCurrent)}
-                        aria-pressed={active}
-                      >
-                        <span className="version-card-top">
-                          <b>{v.label}</b>
-                          <em>{isCurrent ? '当前' : '只读'}</em>
-                        </span>
-                        <span className="version-mini">
-                          {v.input.pipeline.nodes.map(n => <i key={n.id} style={{ background: n.appearance.color }} />)}
-                        </span>
-                        <span className="version-card-meta">{v.input.pipeline.nodes.length} 工位 · 订单 {fmtInt(v.input.order.quantity)}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+          ) : (
+            <ProductionLine
+              nodes={nodes}
+              snap={sim.snap}
+              bnId={metrics.bn?.id ?? null}
+              loadPct={load}
+              running={sim.running}
+              onSelect={openStation}
+            />
+          )}
+          {nodes.length === 0 && !hasHistory && (
+            <div className="stage-empty">
+              <p>还没有工位</p>
+              <button className="btn-primary sm" onClick={() => { setFocusId(null); setDrawerOpen(true) }}>
+                <Icon name="plus" size={15} /> 添加工序
+              </button>
             </div>
-          </div>
+          )}
+          {nodes.length > 6 && !hasHistory && <p className="stage-scroll-hint">产线较长，可左右滑动查看</p>}
         </div>
 
         <div className="dash-bottom">
@@ -423,7 +343,7 @@ export function BuildPage({ input, update, versions }: {
 
       <ParamDrawer
         open={drawerOpen}
-        focusId={drawerFocusId}
+        focusId={focusId}
         nodes={nodes}
         onClose={() => setDrawerOpen(false)}
         onAdd={addNode}

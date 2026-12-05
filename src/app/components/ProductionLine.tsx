@@ -115,7 +115,7 @@ function MachineWindowItems({ kind, theme }: { kind: MachineKind; theme: (typeof
 }
 
 function Machine({
-  x, node, status, isBottleneck, loadPct, onSelect, readOnly = false, readOnlyLabel = '基准', isFocus = false,
+  x, node, status, isBottleneck, loadPct, onSelect, readOnly = false, readOnlyLabel = '基准',
 }: {
   x: number
   node: MachineNode
@@ -125,7 +125,6 @@ function Machine({
   onSelect: (id: string) => void
   readOnly?: boolean
   readOnlyLabel?: string
-  isFocus?: boolean
 }) {
   const t = THEME[node.kind]
   const st = STATUS_META[status]
@@ -140,7 +139,7 @@ function Machine({
 
   return (
     <g
-      className={`station${isBottleneck ? ' is-bn' : ''}${readOnly ? ' is-readonly' : ''}${isFocus ? ' is-focus' : ''}`}
+      className={`station${isBottleneck ? ' is-bn' : ''}${readOnly ? ' is-readonly' : ''}`}
       transform={`translate(${x} ${BASE_Y})`}
       onClick={readOnly ? undefined : () => onSelect(node.id)}
       onKeyDown={readOnly ? undefined : e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(node.id) } }}
@@ -149,7 +148,6 @@ function Machine({
       aria-label={readOnly ? undefined : `${name}，${st.label}，点击编辑参数`}
     >
       <title>{`${name} · ${readOnly ? readOnlyLabel : st.label} · 缓存 ${Math.round(node.params.bufferCapacity)} 件`}</title>
-      {isFocus && <circle className="focus-ring" cx={0} cy={-72} r={84} />}
 
       <ellipse cx={4} cy={5} rx={84} ry={9} fill="#0d172a" opacity=".18" filter="url(#plBlur)" />
       <ellipse cx={0} cy={2} rx={54} ry={5} fill={tone} opacity=".14" />
@@ -384,10 +382,9 @@ interface Props {
   readOnly?: boolean
   readOnlyLabel?: string
   speed?: number
-  focusId?: string | null
 }
 
-export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, readOnly = false, readOnlyLabel = '基准', speed = 1, focusId = null }: Props) {
+export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, readOnly = false, readOnlyLabel = '基准', speed = 1 }: Props) {
   const beltClipId = `pl-belt-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const beltRate = beltVisualRate(speed)
   const step = 200
@@ -399,14 +396,6 @@ export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, 
   const beltX1 = vbW - 52
   const wide = nodes.length > 6
   const stops = [100, ...xs, exitX]
-  const focusIndex = focusId ? nodes.findIndex(n => n.id === focusId) : -1
-  const focusScale = 2.15
-  const focusStyle = focusIndex >= 0
-    ? {
-        transform: `translate(${(vbW / 2) - xs[focusIndex] * focusScale}px, ${(VB_H / 2) - (BASE_Y - 72) * focusScale}px) scale(${focusScale})`,
-        transformOrigin: '0 0',
-      }
-    : undefined
 
   return (
     <svg
@@ -446,8 +435,7 @@ export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, 
         </filter>
       </defs>
 
-      <g className={`stage-scene${focusIndex >= 0 ? ' is-focused' : ''}`} style={focusStyle}>
-        <Belt x1={beltX1} clipId={beltClipId} rate={beltRate} />
+      <Belt x1={beltX1} clipId={beltClipId} rate={beltRate} />
 
       {/* 工位之间的流向箭头 / 物料 / 堵点 */}
       {stops.slice(0, -1).map((x, i) => {
@@ -499,13 +487,11 @@ export function ProductionLine({ nodes, snap, bnId, loadPct, running, onSelect, 
             onSelect={onSelect}
             readOnly={readOnly}
             readOnlyLabel={readOnlyLabel}
-            isFocus={focusId === n.id}
           />
         )
       })}
 
       <Portal x={exitX} label="成品出口" dir="out" />
-      </g>
     </svg>
   )
 }
