@@ -220,6 +220,7 @@ export function BuildPage({ input, update, versions }: {
                       <span className="stage-row-meta">
                         瓶颈 {m.bn?.appearance.name ?? '—'} · 合格日产能 {fmtInt(m.cap)} 件/天 · 订单 {fmtInt(versionInput.order.quantity)} 件 · {CHANGE_LABEL[versionInput.change.type]}
                         {versionInput.pipeline.nodes.length > 6 && <span className="stage-row-note">可左右滑动</span>}
+                        {sim.running && <span className="stage-row-note">履带 ×{beltVisualRate(sim.speed)}</span>}
                       </span>
                     </header>
                     <div className="stage-row-body">
@@ -228,7 +229,8 @@ export function BuildPage({ input, update, versions }: {
                         snap={snap}
                         bnId={m.bn?.id ?? null}
                         loadPct={l}
-                        running={false}
+                        running={sim.running}
+                        speed={sim.speed}
                         readOnly
                         readOnlyLabel="历史"
                         onSelect={() => {}}
